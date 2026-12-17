@@ -148,14 +148,14 @@ fun Viewer(m: Media, onClose: () -> Unit, onEdit: (Uri) -> Unit) {
             Text("Tekan & tahan gambar untuk memutar", color = Color.LightGray, fontSize = 13.sp,
                 modifier = Modifier.fillMaxWidth().padding(8.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
             Row(Modifier.fillMaxWidth().padding(12.dp).navigationBarsPadding(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(Modifier.weight(1f), onClick = {
+                OutlinedButton(modifier = Modifier.weight(1f), onClick = {
                     val f = mp4 ?: return@OutlinedButton
                     scope.launch {
                         val u = withContext(Dispatchers.IO) { Saver.saveVideo(ctx, f) }
                         toast(ctx, if (u != null) "Video disimpan di Movies/MochiLive" else "Gagal menyimpan")
                     }
                 }) { Text("🎞️ Jadi Video") }
-                OutlinedButton(Modifier.weight(1f), onClick = { mp4?.let { onEdit(Uri.fromFile(it)) } }) { Text("✏️ Edit") }
+                OutlinedButton(modifier = Modifier.weight(1f), onClick = { mp4?.let { onEdit(Uri.fromFile(it)) } }) { Text("✏️ Edit") }
             }
         }
     }
