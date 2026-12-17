@@ -54,7 +54,7 @@ fun App() {
     val req = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { ok = hasStorage(ctx) }
 
     LaunchedEffect(Unit) { if (!ok) req.launch(storagePerms()) }
-    LaunchedEffect(ok, refresh) { if (ok) list = Repo.load(ctx.contentResolver) }
+    LaunchedEffect(ok, refresh) { if (ok) { val l = Repo.load(ctx.contentResolver); list = l; Repo.detect(ctx.contentResolver, l) { list = it } } }
     BackHandler(open != null || edit != null) { if (edit != null) edit = null else open = null }
 
     Box(Modifier.fillMaxSize()) {

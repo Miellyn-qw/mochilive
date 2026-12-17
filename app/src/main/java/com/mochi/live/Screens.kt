@@ -42,12 +42,21 @@ import java.io.File
 
 fun toast(ctx: android.content.Context, s: String) = Toast.makeText(ctx, s, Toast.LENGTH_SHORT).show()
 
+object ThumbCache {
+    val c = object : android.util.LruCache<String, Bitmap>(48 * 1024 * 1024) {
+        override fun sizeOf(key: String, value: Bitmap) = value.byteCount
+    }
+}
+
 @Composable
 fun Thumb(uri: Uri, px: Int, modifier: Modifier, scale: ContentScale = ContentScale.Crop) {
     val ctx = LocalContext.current
-    val bmp by produceState<Bitmap?>(null, uri) {
-        value = withContext(Dispatchers.IO) {
-            runCatching { ctx.contentResolver.loadThumbnail(uri, Size(px, px), null) }.getOrNull()
+    val key = "$uri#$px"
+    val bmp by produceState<Bitmap?>(ThumbCache.c.get(key), key) {
+        if (value == null) {
+            value = withContext(Dispatchers.IO) {
+                runCatching { ctx.contentResolver.loadThumbnail(uri, Size(px, px), null) }.getOrNull()
+            }?.also { ThumbCache.c.put(key, it) }
         }
     }
     val b = bmp

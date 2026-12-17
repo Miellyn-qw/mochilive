@@ -17,6 +17,8 @@ import androidx.media3.transformer.ExportException
 import androidx.media3.transformer.ExportResult
 import androidx.media3.transformer.Transformer
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
@@ -143,6 +145,9 @@ object Tools {
 }
 
 object Repo {
+    private val cache = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
+
+    /** Fast: only reads MediaStore rows, no file reads. */
     suspend fun load(cr: ContentResolver): List<Media> = withContext(Dispatchers.IO) {
         val out = mutableListOf<Media>()
         fun scan(base: Uri, video: Boolean, limit: Int) {
@@ -151,13 +156,23 @@ object Repo {
                 var n = 0
                 while (c.moveToNext() && n < limit) {
                     val uri = ContentUris.withAppendedId(base, c.getLong(0))
-                    out += Media(uri, video, c.getLong(1), !video && MotionPhoto.isMotion(cr, uri), c.getString(2) ?: "")
+                    out += Media(uri, video, c.getLong(1), !video && cache[uri.toString()] == true, c.getString(2) ?: "")
                     n++
                 }
             }
         }
-        scan(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, false, 600)
-        scan(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, true, 300)
+        scan(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, false, 1000)
+        scan(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, true, 500)
         out.sortedByDescending { it.date }
+    }
+
+    /** Slow part, run in background: finds Motion Photos in batches (newest first) and reports progress. */
+    suspend fun detect(cr: ContentResolver, list: List<Media>, onUpdate: (List<Media>) -> Unit) = withContext(Dispatchers.IO) {
+        val todo = list.filter { !it.isVideo && !cache.containsKey(it.uri.toString()) }
+        for (chunk in todo.chunked(32)) {
+            chunk.map { m -> async { cache[m.uri.toString()] = MotionPhoto.isMotion(cr, m.uri) } }.awaitAll()
+            val upd = list.map { if (it.isVideo) it else it.copy(live = cache[it.uri.toString()] == true) }
+            withContext(Dispatchers.Main) { onUpdate(upd) }
+        }
     }
 }
